@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #131722;
+      --container-bg: #1e222d;
+      --text-main: #d1d4dc;
+      --text-muted: #787b86;
+      --accent: #2962ff;
+      --border-color: #2a2e39;
+      --up-color: #26a69a;
+      --down-color: #ef5350;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1,
+    h2 {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .monitor-container {
+      width: 100%;
+      max-width: 1000px;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .stat-box {
+      background-color: var(--container-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 15px;
+      flex: 1;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .stat-box h3 {
+      margin: 0 0 10px 0;
+      color: var(--text-muted);
+      font-size: 0.9em;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      font-size: 1.2em;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    #processes {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: var(--container-bg);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 40px;
+      font-size: 0.9em;
+    }
+
+    th,
+    td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      background-color: #1c202b;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.8em;
+    }
+
+    tr:hover {
+      background-color: #2a2e39;
+    }
+
+    .stock-section {
+      background-color: var(--container-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 30px;
+      width: 100%;
+    }
+
+    .stock-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .price-display {
+      text-align: right;
+    }
+
+    #current-price {
+      font-size: 1.5em;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input[type="text"] {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      background-color: var(--accent);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: #1e4bd8;
+    }
+
+    #reset-btn {
+      background-color: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+    }
+
+    #reset-btn:hover {
+      background-color: var(--border-color);
+      color: var(--text-main);
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 400px;
+      /* Reduced main chart height */
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-bottom: none;
+      /* Join with RSI chart */
+      border-radius: 4px 4px 0 0;
+      cursor: crosshair;
+      overflow: hidden;
+    }
+
+    .rsi-wrapper {
+      position: relative;
+      width: 100%;
+      height: 150px;
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      /* Subtle separator */
+      border-radius: 0 0 4px 4px;
+      overflow: hidden;
+    }
+
+    #ohlc-window {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+      pointer-events: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      display: flex;
+      gap: 15px;
+      padding: 6px 12px;
+      background: rgba(19, 23, 34, 0.85);
+      border-radius: 4px;
+      color: var(--text-muted);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border-color);
+      transition: opacity 0.2s;
+    }
+
+    #ohlc-window .ohlc-item {
+      display: flex;
+      gap: 5px;
+    }
+
+    #ohlc-window .ohlc-label {
+      color: var(--text-muted);
+    }
+
+    #ohlc-window .ohlc-value {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    #ohlc-window .symbol-label {
+      color: var(--accent);
+      font-weight: 700;
+      margin-right: 5px;
+    }
+
+    #news {
+      margin-top: 20px;
+      font-size: 0.9em;
+      max-height: 400px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .news-category-filters {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+
+    .filter-chip {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 4px 12px;
+      border-radius: 16px;
+      font-size: 0.8em;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-chip.active {
+      background-color: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    .news-item {
+      background-color: #1c202b;
+      padding: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      transition: transform 0.2s;
+    }
+
+    .news-item:hover {
+      transform: translateX(4px);
+      border-color: var(--accent);
+    }
+
+    .news-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+
+    .news-title {
+      color: var(--text-main);
+      text-decoration: none;
+      font-weight: 600;
+      line-height: 1.4;
+      flex: 1;
+      margin-right: 10px;
+    }
+
+    .news-title:hover {
+      color: var(--accent);
+    }
+
+    .news-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8em;
+      color: var(--text-muted);
+    }
+
+    .news-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75em;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .tag-news {
+      background-color: rgba(41, 98, 255, 0.1);
+      color: #2962ff;
+    }
+
+    .tag-opinion {
+      background-color: rgba(156, 39, 176, 0.1);
+      color: #9c27b0;
+    }
+
+    .tag-social {
+      background-color: rgba(38, 166, 154, 0.1);
+      color: #26a69a;
+    }
+
+    .tag-reuters {
+      background-color: rgba(255, 152, 0, 0.1);
+      color: #ff9800;
+    }
+
+    .news-summary {
+      font-size: 0.85em;
+      color: var(--text-muted);
+      margin-top: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .high-usage {
+      color: var(--down-color) !important;
+    }
+
+    .financials-section {
+      background-color: var(--container-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+
+    .financials-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-top: 15px;
+    }
+
+    .financial-card {
+      background-color: var(--bg-color);
+      padding: 15px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .financial-card h4 {
+      margin: 0 0 8px 0;
+      font-size: 0.8em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .financial-card .value {
+      font-size: 1.1em;
+      font-weight: 600;
+      display: block;
+    }
+
+    .financial-card .growth {
+      font-size: 0.85em;
+      margin-top: 4px;
+      display: block;
+    }
+
+    .growth-up {
+      color: var(--up-color);
+    }
+
+    .growth-down {
+      color: var(--down-color);
+    }
+
+    .forecast-section {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .forecast-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    /* Price Target Styles */
+    .target-card {
+      grid-column: 1 / -1;
+      background-color: var(--bg-color);
+      padding: 15px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      margin-top: 10px;
+    }
+
+    .target-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .target-main {
+      font-size: 1.4em;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .target-upside {
+      font-size: 0.9em;
+      font-weight: 600;
+    }
+
+    .target-range-container {
+      margin-top: 15px;
+    }
+
+    .target-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .target-bar-bg {
+      height: 6px;
+      background-color: var(--border-color);
+      border-radius: 3px;
+      position: relative;
+    }
+
+    .target-bar-fill {
+      position: absolute;
+      height: 100%;
+      background: linear-gradient(90deg, var(--down-color), var(--accent), var(--up-color));
+      border-radius: 3px;
+    }
+
+    .current-price-marker {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background-color: #fff;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      top: -3px;
+      transform: translateX(-50%);
+      z-index: 2;
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Income Statement Styles */
+    .income-statement-section {
+      background-color: var(--container-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 20px;
+      overflow: hidden;
+    }
+
+    .is-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .toggle-group {
+      display: flex;
+      background-color: var(--bg-color);
+      padding: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .toggle-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      font-size: 0.85em;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .toggle-btn.active {
+      background-color: var(--container-bg);
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .is-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85em;
+      white-space: nowrap;
+    }
+
+    .is-table th,
+    .is-table td {
+      padding: 10px 15px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .is-table th:first-child,
+    .is-table td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background-color: var(--container-bg);
+      z-index: 2;
+      border-right: 1px solid var(--border-color);
+    }
+
+    .is-table tr:hover td {
+      background-color: #2a2e39;
+    }
+
+    .is-table .metric-name {
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .is-table .metric-value {
+      color: var(--text-main);
+    }
+
+    .is-table .metric-growth {
+      font-size: 0.8em;
+      margin-top: 2px;
+    }
+
+    .is-table .header-cell {
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+      font-size: 0.8em;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="monitor-container">
+    <h1>Real-Time System Monitor</h1>
+
+    <div class="stats">
+      <div class="stat-box">
+        <h3>CPU Usage</h3>
+        <div id="cpu" class="stat-value">Loading...</div>
+      </div>
+      <div class="stat-box">
+        <h3>Memory Usage</h3>
+        <div id="mem" class="stat-value">Loading...</div>
+      </div>
+    </div>
+
+    <h2>Top 10 Processes</h2>
+    <table id="processes">
+      <thead>
+        <tr>
+          <th>PID</th>
+          <th>Name</th>
+          <th>CPU %</th>
+          <th>Memory %</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Processes will be inserted here -->
+      </tbody>
+    </table>
+
+    <div class="stock-section">
+      <div class="stock-header">
+        <h2>Market Data</h2>
+        <div class="price-display">
+          <div id="current-price">Loading...</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <input type="text" id="symbolInput" value="AVGO" placeholder="Symbol (e.g. AAPL)">
+        <button onclick="updateSymbol()">Load</button>
+        <div class="toggle-group" style="margin-left: 10px;">
+          <button class="toggle-btn active timeframe-btn" onclick="setTimeframe('1d')">Daily</button>
+          <button class="toggle-btn timeframe-btn" onclick="setTimeframe('1wk')">Weekly</button>
+        </div>
+        <button id="reset-btn" style="margin-left: auto;" onclick="resetZoom()">Reset Zoom</button>
+      </div>
+
+      <div class="chart-wrapper">
+        <div id="ohlc-window">
+          <span class="symbol-label">---</span>
+          <div class="ohlc-item"><span class="ohlc-label">O</span><span id="win-o" class="ohlc-value">---</span></div>
+          <div class="ohlc-item"><span class="ohlc-label">H</span><span id="win-h" class="ohlc-value">---</span></div>
+          <div class="ohlc-item"><span class="ohlc-label">L</span><span id="win-l" class="ohlc-value">---</span></div>
+          <div class="ohlc-item"><span class="ohlc-label">C</span><span id="win-c" class="ohlc-value">---</span></div>
+          <div class="ohlc-item"><span class="ohlc-label">V</span><span id="win-v" class="ohlc-value">---</span></div>
+          <div class="ohlc-item"><span class="ohlc-label">RSI</span><span id="win-rsi" class="ohlc-value">---</span>
+          </div>
+        </div>
+        <canvas id="stockChart"></canvas>
+      </div>
+
+      <div class="rsi-wrapper">
+        <canvas id="rsiChart"></canvas>
+      </div>
+
+      <div class="options-section" id="options-stats" style="margin-top: 30px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <h3>Options Statistics <span id="options-expiry"
+              style="font-size: 0.7em; color: var(--text-muted); font-weight: normal;"></span></h3>
+        </div>
+        <div
+          style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 20px; height: 750px;">
+          <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call OI</h4>
+            <div style="height: 280px; width: 100%;">
+              <canvas id="callOiChart"></canvas>
+            </div>
+          </div>
+          <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put OI</h4>
+            <div style="height: 280px; width: 100%;">
+              <canvas id="putOiChart"></canvas>
+            </div>
+          </div>
+          <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call Volume</h4>
+            <div style="height: 280px; width: 100%;">
+              <canvas id="callVolChart"></canvas>
+            </div>
+          </div>
+          <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put Volume</h4>
+            <div style="height: 280px; width: 100%;">
+              <canvas id="putVolChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="financials-section" id="financials">
+        <h3>Financial Highlights</h3>
+        <div class="financials-grid" id="financials-grid">
+          <!-- Financial metrics will be inserted here -->
+          <div class="financial-card">Loading financials...</div>
+        </div>
+
+        <div class="forecast-section">
+          <h3>Analyst Forecasts</h3>
+          <div class="forecast-grid" id="forecast-grid">
+            <!-- Forecasts will be inserted here -->
+            <div class="financial-card">Loading forecasts...</div>
+          </div>
+        </div>
+
+        <div id="target-container">
+          <!-- Analyst Price Target will be inserted here -->
+        </div>
+      </div>
+
+      <div class="income-statement-section">
+        <div class="is-header">
+          <h3>Income Statement</h3>
+          <div class="toggle-group">
+            <button class="toggle-btn active" onclick="setISType('annual')">Annual</button>
+            <button class="toggle-btn" onclick="setISType('quarterly')">Quarterly</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table class="is-table" id="income-statement-table">
+            <!-- Data will be inserted here -->
+          </table>
+        </div>
+      </div>
+
+      <div class="news-section" style="margin-top: 30px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <h3>Market Sentiment & News</h3>
+        </div>
+        <div class="news-category-filters" id="news-filters">
+          <div class="filter-chip active" onclick="filterNews('all')">All</div>
+          <div class="filter-chip" onclick="filterNews('News')">News</div>
+          <div class="filter-chip" onclick="filterNews('Opinion')">Opinion</div>
+          <div class="filter-chip" onclick="filterNews('Social')">Social</div>
+        </div>
+        <div id="news">Loading aggregated news...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luxon@3.0.1/build/global/luxon.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.2.0/dist/chartjs-adapter-luxon.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.0/dist/chartjs-chart-financial.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@1.2.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>

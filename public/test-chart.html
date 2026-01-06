@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Chart Test (Luxon)</title>
+</head>
+
+<body>
+    <h1>Luxon Chart Test</h1>
+    <canvas id="testChart" width="800" height="400"></canvas>
+    <div id="log"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.0.1/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.2.0/dist/chartjs-adapter-luxon.min.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.0/dist/chartjs-chart-financial.min.js"></script>
+
+    <script>
+        const ctx = document.getElementById('testChart').getContext('2d');
+        try {
+            const chart = new Chart(ctx, {
+                type: 'candlestick',
+                data: {
+                    datasets: [{
+                        label: 'Test Data',
+                        data: [
+                            { x: 1704067200000, o: 150, h: 155, l: 148, c: 152 }, // 2024-01-01
+                            { x: 1704153600000, o: 152, h: 158, l: 150, c: 156 }  // 2024-01-02
+                        ]
+                    }]
+                }
+            });
+            document.getElementById('log').innerText = "Chart created successfully with Luxon.";
+        } catch (e) {
+            document.getElementById('log').innerText = "Error: " + e.message;
+            console.error(e);
+        }
+    </script>
+</body>
+
+</html>
