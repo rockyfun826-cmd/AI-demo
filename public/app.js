@@ -61,40 +61,74 @@ const fibonacciPlugin = {
       const levels = options.levels;
 
       ctx.save();
-      // Ensure we are drawing within the chart area
       ctx.beginPath();
       ctx.rect(left, top, right - left, bottom - top);
       ctx.clip();
 
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 5]);
-      ctx.textAlign = 'right';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.font = 'bold 11px Inter';
 
       levels.forEach(level => {
         const yPos = y.getPixelForValue(level.price);
-
         if (yPos >= top && yPos <= bottom) {
-          // Draw line
           ctx.strokeStyle = level.color || 'rgba(255, 255, 255, 0.4)';
           ctx.beginPath();
           ctx.moveTo(left, yPos);
           ctx.lineTo(right, yPos);
           ctx.stroke();
 
-          // Draw label background for better visibility
           const label = `${level.label} (${level.price.toFixed(2)})`;
           const textWidth = ctx.measureText(label).width;
           ctx.fillStyle = 'rgba(19, 23, 34, 0.7)';
-          ctx.fillRect(right - textWidth - 10, yPos - 15, textWidth + 5, 14);
-
-          // Draw label
+          ctx.fillRect(left + 5, yPos - 15, textWidth + 10, 14);
           ctx.fillStyle = level.color || '#fff';
-          ctx.fillText(label, right - 5, yPos - 2);
+          ctx.fillText(label, left + 10, yPos - 2);
         }
       });
+      ctx.restore();
+    }
+  }
+};
 
+// Support and Resistance Plugin
+const supportResistancePlugin = {
+  id: 'supportResistance',
+  afterDatasetsDraw: (chart, args, options) => {
+    if (options.levels && options.levels.length > 0) {
+      const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = chart;
+      const levels = options.levels;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, right - left, bottom - top);
+      ctx.clip();
+
+      ctx.lineWidth = 1;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.font = '10px Inter';
+
+      levels.forEach(level => {
+        const yPos = y.getPixelForValue(level.price);
+        if (yPos >= top && yPos <= bottom) {
+          ctx.strokeStyle = level.color;
+          ctx.setLineDash(level.type === 'Resistance' ? [3, 3] : []);
+          ctx.beginPath();
+          ctx.moveTo(left, yPos);
+          ctx.lineTo(right, yPos);
+          ctx.stroke();
+
+          const label = `${level.type}: ${level.price.toFixed(2)}`;
+          const textWidth = ctx.measureText(label).width;
+          ctx.fillStyle = 'rgba(19, 23, 34, 0.8)';
+          ctx.fillRect(left + 5, yPos - 13, textWidth + 10, 12);
+          ctx.fillStyle = level.color;
+          ctx.fillText(label, left + 10, yPos - 2);
+        }
+      });
       ctx.restore();
     }
   }
@@ -269,6 +303,60 @@ function calculateRSI(data, period = 14) {
   return rsi;
 }
 
+function findSupportResistance(data) {
+  if (data.length < 20) return [];
+
+  const levels = [];
+  const window = 10; // Check 10 candles before and after
+  const threshold = 0.015; // 1.5% clustering threshold
+
+  // Find local peaks and troughs
+  for (let i = window; i < data.length - window; i++) {
+    const currentHigh = data[i].h;
+    const currentLow = data[i].l;
+
+    let isPeak = true;
+    let isTrough = true;
+
+    for (let j = i - window; j <= i + window; j++) {
+      if (i === j) continue;
+      if (data[j].h > currentHigh) isPeak = false;
+      if (data[j].l < currentLow) isTrough = false;
+    }
+
+    if (isPeak) levels.push({ price: currentHigh, type: 'Resistance', count: 1 });
+    if (isTrough) levels.push({ price: currentLow, type: 'Support', count: 1 });
+  }
+
+  // Cluster levels
+  const clustered = [];
+  levels.forEach(level => {
+    const match = clustered.find(c => Math.abs(c.price - level.price) / c.price < threshold && c.type === level.type);
+    if (match) {
+      match.price = (match.price * match.count + level.price) / (match.count + 1);
+      match.count++;
+    } else {
+      clustered.push(level);
+    }
+  });
+
+  // Filter and sort
+  const currentPrice = data[data.length - 1].c;
+  const resistance = clustered
+    .filter(l => l.type === 'Resistance' && l.price > currentPrice)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2)
+    .map(l => ({ ...l, color: 'rgba(239, 83, 80, 0.6)' }));
+
+  const support = clustered
+    .filter(l => l.type === 'Support' && l.price < currentPrice)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2)
+    .map(l => ({ ...l, color: 'rgba(38, 166, 154, 0.6)' }));
+
+  return [...resistance, ...support];
+}
+
 async function updateSymbol() {
   const input = document.getElementById('symbolInput');
   const symbol = input.value.toUpperCase();
@@ -322,6 +410,27 @@ async function updateStock() {
           c: candle.c[i]
         }));
 
+        // Merge real-time quote into candle data
+        if (quote && quote.c) {
+          const lastCandle = data[data.length - 1];
+          const quoteTime = (quote.t || Math.floor(Date.now() / 1000)) * 1000;
+          const isSameDay = new Date(lastCandle.x).toDateString() === new Date(quoteTime).toDateString();
+
+          if (isSameDay) {
+            lastCandle.c = quote.c;
+            lastCandle.h = Math.max(lastCandle.h, quote.h || quote.c);
+            lastCandle.l = Math.min(lastCandle.l, quote.l || quote.c);
+          } else if (quoteTime > lastCandle.x && currentInterval === '1d') {
+            data.push({
+              x: quoteTime,
+              o: quote.o || quote.c,
+              h: quote.h || quote.c,
+              l: quote.l || quote.c,
+              c: quote.c
+            });
+          }
+        }
+
         // Dynamic range calculations based on data returned
         const latestTime = data[data.length - 1].x;
         const minTime = data[0].x;
@@ -364,6 +473,9 @@ async function updateStock() {
           label: f.label,
           color: f.color
         }));
+
+        // Calculate Support and Resistance
+        const srLevels = findSupportResistance(data);
 
         // Update charts
         const pCtx = document.getElementById('stockChart').getContext('2d');
@@ -505,6 +617,9 @@ async function updateStock() {
               },
               fibonacciRetracement: {
                 levels: fibonacciLevels
+              },
+              supportResistance: {
+                levels: srLevels
               }
             },
             scales: {
@@ -576,7 +691,7 @@ async function updateStock() {
               chart.draw();
             }
           },
-          plugins: [crosshairPlugin, fibonacciPlugin]
+          plugins: [crosshairPlugin, fibonacciPlugin, supportResistancePlugin]
         });
 
         // RSI Chart Initialization
@@ -1042,6 +1157,26 @@ async function updatePrice() {
         <span class="price">$${quote.c.toFixed(2)}</span>
         <span class="change">${quote.dp > 0 ? '+' : ''}${quote.dp.toFixed(2)}%</span>
       `;
+
+      // Update last bar in chart with live price
+      if (priceChart && priceChart.data.datasets[0].data.length > 0) {
+        const dataset = priceChart.data.datasets[0].data;
+        const lastPoint = dataset[dataset.length - 1];
+        const quoteTime = (quote.t || Math.floor(Date.now() / 1000)) * 1000;
+        const isSameDay = new Date(lastPoint.x).toDateString() === new Date(quoteTime).toDateString();
+
+        if (isSameDay) {
+          lastPoint.c = quote.c;
+          lastPoint.h = Math.max(lastPoint.h, quote.h || quote.c);
+          lastPoint.l = Math.min(lastPoint.l, quote.l || quote.c);
+          priceChart.update('none');
+
+          // Update data window if crosshair is NOT active
+          if (!priceChart.crosshair) {
+            updateDataWindow(symbol, { ...lastPoint, v: lastPoint.v }, null);
+          }
+        }
+      }
     }
   } catch (error) {
     console.error('Error fetching price:', error);

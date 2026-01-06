@@ -215,23 +215,41 @@ app.get('/api/stock-options', async (req, res) => {
       }
     });
 
+    // 3. Get current price for filtering
+    const quote = await yahooFinance.quote(symbol);
+    const currentPrice = quote.regularMarketPrice;
+    const lowerBound = currentPrice * 0.5;
+    const upperBound = currentPrice * 1.5;
+
+    // Filter contracts by strike price range (+/- 50%)
+    const filteredContracts = allContracts.filter(o => o.strike >= lowerBound && o.strike <= upperBound);
+
     // Separate datasets for Calls and Puts
-    const callContracts = allContracts.filter(o => o.type === 'Call');
-    const putContracts = allContracts.filter(o => o.type === 'Put');
+    const callContracts = filteredContracts.filter(o => o.type === 'Call');
+    const putContracts = filteredContracts.filter(o => o.type === 'Put');
 
     const mapper = (o) => ({
       strike: o.strike,
       type: o.type,
       oi: o.openInterest,
       volume: o.volume,
+      premium: (o.lastPrice || 0) * (o.volume || 0) * 100,
       contract: `${o.strike}${o.type === 'Call' ? 'C' : 'P'} ${new Date(o.expiryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
     });
+
+    // Unusual Activity: Vol / OI > 1.0 and Volume > 10
+    const unusualOptions = filteredContracts
+      .filter(o => o.volume > (o.openInterest || 0) && o.volume > 10)
+      .sort((a, b) => ((b.lastPrice || 0) * (b.volume || 0)) - ((a.lastPrice || 0) * (a.volume || 0)))
+      .slice(0, 10)
+      .map(mapper);
 
     res.json({
       callOi: callContracts.filter(o => o.openInterest > 0).sort((a, b) => b.openInterest - a.openInterest).slice(0, 10).map(mapper),
       putOi: putContracts.filter(o => o.openInterest > 0).sort((a, b) => b.openInterest - a.openInterest).slice(0, 10).map(mapper),
       callVol: callContracts.filter(o => o.volume > 0).sort((a, b) => b.volume - a.volume).slice(0, 10).map(mapper),
       putVol: putContracts.filter(o => o.volume > 0).sort((a, b) => b.volume - a.volume).slice(0, 10).map(mapper),
+      unusualPremium: unusualOptions,
       expirations: dates.length,
       nearest: dates[0]
     });

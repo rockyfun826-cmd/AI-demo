@@ -654,28 +654,38 @@
         <div
           style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 20px; height: 750px;">
           <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
-            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call OI</h4>
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call OI (within 50%)
+            </h4>
             <div style="height: 280px; width: 100%;">
               <canvas id="callOiChart"></canvas>
             </div>
           </div>
           <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
-            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put OI</h4>
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put OI (within 50%)</h4>
             <div style="height: 280px; width: 100%;">
               <canvas id="putOiChart"></canvas>
             </div>
           </div>
           <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
-            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call Volume</h4>
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Call Volume (within 50%)
+            </h4>
             <div style="height: 280px; width: 100%;">
               <canvas id="callVolChart"></canvas>
             </div>
           </div>
           <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px;">
-            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put Volume</h4>
+            <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Put Volume (within 50%)
+            </h4>
             <div style="height: 280px; width: 100%;">
               <canvas id="putVolChart"></canvas>
             </div>
+          </div>
+        </div>
+        <div class="card" style="padding: 15px; background: var(--bg-card); border-radius: 8px; margin-top: 20px;">
+          <h4 style="margin-bottom: 10px; font-size: 0.9em; color: var(--text-muted);">Top 10 Unusual Option Premiums
+            (by Total Premium)</h4>
+          <div style="height: 300px; width: 100%;">
+            <canvas id="unusualPremiumChart"></canvas>
           </div>
         </div>
       </div>
